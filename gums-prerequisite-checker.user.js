@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         GUMS Prerequisite Checker
 // @namespace    https://green.edu.bd/
-// @version      2.12.0
+// @version      3.00.0
 // @description  Advisor-side prerequisite validation dashboard for GUMS registration (curricula 2018 / 2020 / 2023 + remedial pre-course list built in, certificate CGPA notice for batch 241 onwards, auto-updated from GitHub)
-// @author       Md. Shoab Alam
+// @author       Md. Shoab Alam, Mozdaher Abdul Quader
 // @homepageURL  https://github.com/arshil121/gums-prerequisite-checker
 // @supportURL   https://github.com/arshil121/gums-prerequisite-checker/issues
 // @updateURL    https://raw.githubusercontent.com/arshil121/gums-prerequisite-checker/main/gums-prerequisite-checker.user.js
@@ -391,6 +391,418 @@
       ]
     }
   };
+
+
+    // ============================================================
+    // DEGREE CHECKLIST
+    // ------------------------------------------------------------
+    // Source: Degree Completion Checklist for B.Sc. in CSE
+    //         201 Batch to 223
+    // ============================================================
+
+    const DEGREE_CHECKLIST_201_223 = {
+        title: 'B.Sc. in Computer Science and Engineering',
+        batchFrom: 201,
+        batchTo: 223,
+        totalCredits: 144,
+
+        sections: [
+
+            // ----------------------------------------------------------
+            // GENERAL EDUCATION
+            // ----------------------------------------------------------
+            {
+                title: 'General Education',
+                requiredCredits: 20,
+                groups: [
+                    {
+                        title: 'Language Courses',
+                        type: 'listed',
+                        courses: [
+                            { code: 'EAP009', title: 'English for Academic Purpose (Optional)', credit: 0 },
+                            { code: 'EAP101', title: 'English for Academic Purpose I', credit: 3 },
+                            { code: 'EAP103', title: 'English for Academic Purpose II', credit: 2 }
+                        ]
+                    },
+                    {
+                        title: 'GED Courses',
+                        type: 'listed',
+                        courses: [
+                            { code: 'GED201', title: 'Functional Bengali', credit: 2 },
+                            { code: 'GED409', title: 'Professional Ethics and Environmental Protection', credit: 2 },
+                            { code: 'PSD400', title: 'Professional Life Skills Development', credit: 0 },
+                            { code: 'GED411', title: 'Bangladesh Studies', credit: 2 }
+                        ]
+                    },
+                    {
+                        title: 'Social Science I (Any one course from below)',
+                        type: 'any',
+                        requiredCount: 1,
+                        courses: [
+                            { code: 'GED301', title: 'Engineering Economics', credit: 3 },
+                            { code: 'GED303', title: 'Sociology', credit: 3 }
+                        ]
+                    },
+                    {
+                        title: 'Social Science II',
+                        type: 'listed',
+                        courses: [
+                            { code: 'GED401', title: 'Financial and Managerial Accounting', credit: 3 }
+                        ]
+                    },
+                    {
+                        title: 'Business (Any one of the following courses)',
+                        type: 'any',
+                        requiredCount: 1,
+                        courses: [
+                            { code: 'GED403', title: 'Business Communication', credit: 3 },
+                            { code: 'GED405', title: 'Industrial and Operational Management', credit: 3 },
+                            { code: 'GED407', title: 'Technology Entrepreneurship', credit: 3 }
+                        ]
+                    }
+                ]
+            },
+
+            // ----------------------------------------------------------
+            // BASIC SCIENCES
+            // ----------------------------------------------------------
+            {
+                title: 'Basic Sciences (All are compulsory)',
+                requiredCredits: 11.5,
+                groups: [
+                    {
+                        title: '',
+                        type: 'listed',
+                        courses: [
+                            { code: 'PHY101', title: 'Physics I', credit: 3 },
+                            { code: 'CHE101', title: 'Chemistry', credit: 3 },
+                            { code: 'CHE102', title: 'Chemistry Lab', credit: 1 },
+                            { code: 'PHY103', title: 'Physics II', credit: 3 },
+                            { code: 'PHY104', title: 'Physics II Lab', credit: 1.5 }
+                        ]
+                    }
+                ]
+            },
+
+            // ----------------------------------------------------------
+            // MATHEMATICS
+            // ----------------------------------------------------------
+            {
+                title: 'Mathematics Courses (All are Compulsory)',
+                requiredCredits: 12.0,
+                groups: [
+                    {
+                        title: '',
+                        type: 'listed',
+                        courses: [
+                            { code: 'MAT101', title: 'Differential and Integral Calculus', credit: 3 },
+                            {
+                                code: 'MAT103',
+                                title: 'Ordinary and Partial Differential Equations and Coordinate Geometry',
+                                credit: 3
+                            },
+                            { code: 'MAT105', title: 'Linear Algebra and Vector Analysis', credit: 3 },
+                            { code: 'MAT201', title: 'Statistics and Complex Variables', credit: 3 }
+                        ]
+                    }
+                ]
+            },
+
+            // ----------------------------------------------------------
+            // OTHER ENGINEERING
+            // ----------------------------------------------------------
+            {
+                title: 'Other Engineering Courses (All are compulsory)',
+                requiredCredits: 12.5,
+                groups: [
+                    {
+                        title: '',
+                        type: 'listed',
+                        courses: [
+                            { code: 'EEE201', title: 'Introduction to Electrical Engineering', credit: 3 },
+                            { code: 'EEE202', title: 'Introduction to Electrical Engineering Lab', credit: 1 },
+                            {
+                                code: 'EEE203',
+                                title: 'Electronic Devices and Circuits & Pulse Techniques',
+                                credit: 3
+                            },
+                            {
+                                code: 'EEE204',
+                                title: 'Electronic Devices and Circuits & Pulse Techniques Lab',
+                                credit: 1
+                            },
+                            { code: 'EEE205', title: 'Electrical Drives and Instrumentation', credit: 3 },
+                            { code: 'CSE208', title: 'Engineering Drawing', credit: 1.5 }
+                        ]
+                    }
+                ]
+            },
+
+            // ----------------------------------------------------------
+            // CSE CORE
+            // ----------------------------------------------------------
+            {
+                title: 'CSE Core Courses (All are compulsory)',
+                requiredCredits: 72.5,
+                groups: [
+                    {
+                        title: '',
+                        type: 'listed',
+                        courses: [
+                            { code: 'CSE101', title: 'Discrete Mathematics', credit: 3 },
+                            { code: 'CSE103', title: 'Structured Programming', credit: 3 },
+                            { code: 'CSE104', title: 'Structured Programming Lab', credit: 1.5 },
+                            { code: 'CSE105', title: 'Data Structures', credit: 3 },
+                            { code: 'CSE106', title: 'Data Structures Lab', credit: 1.5 },
+                            { code: 'CSE201', title: 'Object Oriented Programming', credit: 3 },
+                            { code: 'CSE202', title: 'Object Oriented Programming Lab', credit: 1.5 },
+                            { code: 'CSE203', title: 'Digital Logic Design', credit: 3 },
+                            { code: 'CSE204', title: 'Digital Logic Design Lab', credit: 1 },
+                            { code: 'CSE205', title: 'Algorithms', credit: 3 },
+                            { code: 'CSE206', title: 'Algorithms Lab', credit: 1.5 },
+                            { code: 'CSE209', title: 'Database System', credit: 3 },
+                            { code: 'CSE210', title: 'Database System Lab', credit: 1.5 },
+                            { code: 'CSE211', title: 'Computer Architecture', credit: 3 },
+                            { code: 'CSE301', title: 'Web Programming', credit: 3 },
+                            { code: 'CSE302', title: 'Web Programming Lab', credit: 1.5 },
+                            { code: 'CSE303', title: 'Microprocessors & Microcontrollers', credit: 3 },
+                            { code: 'CSE304', title: 'Microprocessors & Microcontrollers Lab', credit: 1 },
+                            { code: 'CSE309', title: 'Operating System', credit: 3 },
+                            { code: 'CSE310', title: 'Operating System Lab', credit: 1.5 },
+                            { code: 'CSE311', title: 'Computer Networking', credit: 3 },
+                            { code: 'CSE312', title: 'Computer Networking Lab', credit: 1.5 },
+                            { code: 'CSE313', title: 'Software Engineering', credit: 3 },
+                            { code: 'CSE315', title: 'Artificial Intelligence', credit: 3 },
+                            { code: 'CSE316', title: 'Artificial Intelligence Lab', credit: 1.5 },
+                            { code: 'CSE324', title: 'Integrated Design Project I', credit: 1.5 },
+                            { code: 'CSE403', title: 'Information System and Design', credit: 3 },
+                            { code: 'CSE406', title: 'Integrated Design Project II', credit: 1.5 },
+                            { code: 'CSE458', title: 'Industrial Training', credit: 3 },
+                            { code: 'CSE400A', title: 'Capstone Project/Thesis', credit: 2 },
+                            { code: 'CSE400B', title: 'Capstone Project/Thesis', credit: 2 },
+                            { code: 'CSE400C', title: 'Capstone Project/Thesis', credit: 2 }
+                        ]
+                    }
+                ]
+            },
+
+            // ----------------------------------------------------------
+            // OPTIONAL I
+            // ----------------------------------------------------------
+            {
+                title: 'Optional I (Any one course from below with lab)',
+                requiredCredits: 4,
+                groups: [
+                    {
+                        title: '',
+                        type: 'anyPair',
+                        requiredCredits: 4,
+                        courses: [
+                            { code: 'CSE305', title: 'Compiler', credit: 3, pair: 'CSE306' },
+                            { code: 'CSE306', title: 'Compiler Lab', credit: 1, pair: 'CSE305' },
+
+                            { code: 'CSE307', title: 'Data Communication', credit: 3, pair: 'CSE308' },
+                            { code: 'CSE308', title: 'Data Communication Lab', credit: 1, pair: 'CSE307' }
+                        ]
+                    }
+                ]
+            },
+
+            // ----------------------------------------------------------
+            // OPTIONAL II
+            // ----------------------------------------------------------
+            {
+                title: 'Optional II (Any one course from below)',
+                requiredCredits: 3,
+                groups: [
+                    {
+                        title: '',
+                        type: 'any',
+                        requiredCount: 1,
+                        courses: [
+                            { code: 'CSE317', title: 'Mathematical Analysis for Computer Science', credit: 3 },
+                            { code: 'CSE319', title: 'Digital System Design', credit: 3 },
+                            { code: 'CSE321', title: 'Human Computer Interaction', credit: 3 },
+                            { code: 'CSE323', title: 'Computer and Cyber Security', credit: 3 }
+                        ]
+                    }
+                ]
+            },
+
+            // ----------------------------------------------------------
+            // SPECIALIZATION I — 4.5 CREDITS
+            // ----------------------------------------------------------
+            {
+                title: 'Specialization (Any one course from any of the following four specialized groups with corresponding lab)',
+                requiredCredits: 4.5,
+                groups: [
+                    {
+                        title: 'Theoretical Computer Science',
+                        type: 'anyPair',
+                        requiredCredits: 4.5,
+                        courses: [
+                            { code: 'CSE407', title: 'Graph Theory', credit: 3, pair: 'CSE408' },
+                            { code: 'CSE408', title: 'Graph Theory Lab', credit: 1.5, pair: 'CSE407' },
+
+                            { code: 'CSE409', title: 'Algorithm Engineering', credit: 3, pair: 'CSE410' },
+                            { code: 'CSE410', title: 'Algorithm Engineering Lab', credit: 1.5, pair: 'CSE409' }
+                        ]
+                    },
+                    {
+                        title: 'Machine Learning and Data Science',
+                        type: 'anyPair',
+                        requiredCredits: 4.5,
+                        courses: [
+                            { code: 'CSE411', title: 'Machine Learning', credit: 3, pair: 'CSE412' },
+                            { code: 'CSE412', title: 'Machine Learning Lab', credit: 1.5, pair: 'CSE411' },
+
+                            { code: 'CSE413', title: 'Natural Language Processing', credit: 3, pair: 'CSE414' },
+                            { code: 'CSE414', title: 'Natural Language Processing Lab', credit: 1.5, pair: 'CSE413' },
+
+                            { code: 'CSE415', title: 'Digital Image Processing', credit: 3, pair: 'CSE416' },
+                            { code: 'CSE416', title: 'Digital Image Processing Lab', credit: 1.5, pair: 'CSE415' }
+                        ]
+                    },
+                    {
+                        title: 'Network And System',
+                        type: 'anyPair',
+                        requiredCredits: 4.5,
+                        courses: [
+                            { code: 'CSE417', title: 'Wireless Networks', credit: 3, pair: 'CSE418' },
+                            { code: 'CSE418', title: 'Wireless Networks Lab', credit: 1.5, pair: 'CSE417' },
+
+                            { code: 'CSE419', title: 'Embedded System', credit: 3, pair: 'CSE420' },
+                            { code: 'CSE420', title: 'Embedded System Lab', credit: 1.5, pair: 'CSE419' },
+
+                            { code: 'CSE421', title: 'VLSI Design', credit: 3, pair: 'CSE422' },
+                            { code: 'CSE422', title: 'VLSI Design Lab', credit: 1.5, pair: 'CSE421' },
+
+                            { code: 'CSE423', title: 'Peripherals and Interfacing', credit: 3, pair: 'CSE424' },
+                            { code: 'CSE424', title: 'Peripherals and Interfacing Lab', credit: 1.5, pair: 'CSE423' }
+                        ]
+                    },
+                    {
+                        title: 'Software Systems',
+                        type: 'anyPair',
+                        requiredCredits: 4.5,
+                        courses: [
+                            { code: 'CSE425', title: 'Mobile Application Development', credit: 3, pair: 'CSE426' },
+                            { code: 'CSE426', title: 'Mobile Application Development Lab', credit: 1.5, pair: 'CSE425' },
+
+                            { code: 'CSE427', title: 'Software Design Pattern', credit: 3, pair: 'CSE428' },
+                            { code: 'CSE428', title: 'Software Design Pattern Lab', credit: 1.5, pair: 'CSE427' }
+                        ]
+                    }
+                ]
+            },
+
+            // ----------------------------------------------------------
+            // SPECIALIZATION II — 4 CREDITS
+            // ----------------------------------------------------------
+            {
+                title: 'Specialization (Any one course from any of the following four specialized groups with corresponding lab)',
+                requiredCredits: 4,
+                groups: [
+                    {
+                        title: 'Theoretical Computer Science',
+                        type: 'anyPair',
+                        requiredCredits: 4,
+                        courses: [
+                            { code: 'CSE429', title: 'Bioinformatics', credit: 3, pair: 'CSE430' },
+                            { code: 'CSE430', title: 'Bioinformatics Lab', credit: 1, pair: 'CSE429' },
+
+                            { code: 'CSE431', title: 'Computational Geometry', credit: 3, pair: 'CSE432' },
+                            { code: 'CSE432', title: 'Computational Geometry Lab', credit: 1, pair: 'CSE431' },
+
+                            { code: 'CSE433', title: 'Computer Graphics', credit: 3, pair: 'CSE434' },
+                            { code: 'CSE434', title: 'Computer Graphics Lab', credit: 1, pair: 'CSE433' }
+                        ]
+                    },
+                    {
+                        title: 'Machine Learning and Data Science',
+                        type: 'anyPair',
+                        requiredCredits: 4,
+                        courses: [
+                            { code: 'CSE435', title: 'Data Mining', credit: 3, pair: 'CSE436' },
+                            { code: 'CSE436', title: 'Data Mining Lab', credit: 1, pair: 'CSE435' },
+
+                            { code: 'CSE437', title: 'Information Retrieval', credit: 3, pair: 'CSE438' },
+                            { code: 'CSE438', title: 'Information Retrieval Lab', credit: 1, pair: 'CSE437' },
+
+                            { code: 'CSE439', title: 'Pattern Recognition', credit: 3, pair: 'CSE440' },
+                            { code: 'CSE440', title: 'Pattern Recognition Lab', credit: 1, pair: 'CSE439' },
+
+                            { code: 'CSE441', title: 'Big Data Analytics', credit: 3, pair: 'CSE442' },
+                            { code: 'CSE442', title: 'Big Data Analytics Lab', credit: 1, pair: 'CSE441' }
+                        ]
+                    },
+                    {
+                        title: 'Network And System',
+                        type: 'anyPair',
+                        requiredCredits: 4,
+                        courses: [
+                            { code: 'CSE443', title: 'Internet of Things', credit: 3, pair: 'CSE444' },
+                            { code: 'CSE444', title: 'Internet of Things Lab', credit: 1, pair: 'CSE443' },
+
+                            { code: 'CSE445', title: 'Cloud Computing', credit: 3, pair: 'CSE446' },
+                            { code: 'CSE446', title: 'Cloud Computing Lab', credit: 1, pair: 'CSE445' },
+
+                            { code: 'CSE447', title: 'Simulation and Modelling', credit: 3, pair: 'CSE448' },
+                            { code: 'CSE448', title: 'Simulation and Modelling Lab', credit: 1, pair: 'CSE447' },
+
+                            { code: 'CSE449', title: 'Robotics', credit: 3, pair: 'CSE450' },
+                            { code: 'CSE450', title: 'Robotics Lab', credit: 1, pair: 'CSE449' },
+
+                            { code: 'CSE451', title: 'Blockchain', credit: 3, pair: 'CSE452' },
+                            { code: 'CSE452', title: 'Blockchain Lab', credit: 1, pair: 'CSE451' }
+                        ]
+                    },
+                    {
+                        title: 'Software Systems',
+                        type: 'anyPair',
+                        requiredCredits: 4,
+                        courses: [
+                            { code: 'CSE453', title: 'Software Testing and Quality Assurance', credit: 3, pair: 'CSE454' },
+                            { code: 'CSE454', title: 'Software Testing and Quality Assurance Lab', credit: 1, pair: 'CSE453' },
+
+                            { code: 'CSE455', title: 'Software Maintenance and Management', credit: 3, pair: 'CSE456' },
+                            { code: 'CSE456', title: 'Software Maintenance and Management Lab', credit: 1, pair: 'CSE455' }
+                        ]
+                    }
+                ]
+            }
+        ]
+    };
+
+  const DEGREE_CHECKLISTS = {
+      201: DEGREE_CHECKLIST_201_223,
+      202: DEGREE_CHECKLIST_201_223,
+      203: DEGREE_CHECKLIST_201_223,
+      204: DEGREE_CHECKLIST_201_223,
+      205: DEGREE_CHECKLIST_201_223,
+      206: DEGREE_CHECKLIST_201_223,
+      207: DEGREE_CHECKLIST_201_223,
+      208: DEGREE_CHECKLIST_201_223,
+      209: DEGREE_CHECKLIST_201_223,
+      210: DEGREE_CHECKLIST_201_223,
+      211: DEGREE_CHECKLIST_201_223,
+      212: DEGREE_CHECKLIST_201_223,
+      213: DEGREE_CHECKLIST_201_223,
+      214: DEGREE_CHECKLIST_201_223,
+      215: DEGREE_CHECKLIST_201_223,
+      216: DEGREE_CHECKLIST_201_223,
+      217: DEGREE_CHECKLIST_201_223,
+      218: DEGREE_CHECKLIST_201_223,
+      219: DEGREE_CHECKLIST_201_223,
+      220: DEGREE_CHECKLIST_201_223,
+      221: DEGREE_CHECKLIST_201_223,
+      222: DEGREE_CHECKLIST_201_223,
+      223: DEGREE_CHECKLIST_201_223
+  };
+
+    function getDegreeChecklist(batchCode) {
+        return DEGREE_CHECKLISTS[Number(batchCode)] || null;
+    }
 
   // Curriculum applicable by admission year (2-digit year prefix of roll number).
   //   18, 19          -> Curriculum 2018
@@ -1277,6 +1689,197 @@
         .gums-rule-row { display: flex; gap: 8px; align-items: center; padding: 6px 4px; border-bottom: 1px solid #eee; font-size: 13px; }
         .gums-rule-row:nth-child(odd) { background: #f7fcfd; }
         .gums-rule-row span { flex: 1; }
+
+        /* ============================================================
+   DEGREE CHECKLIST
+   ============================================================ */
+
+.gums-degree-checklist {
+  font-size: 13px;
+}
+
+.gums-degree-header {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #fafafa;
+}
+
+.gums-degree-header-title {
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.gums-degree-header-meta {
+  color: #666;
+  font-size: 12px;
+}
+
+.gums-degree-section {
+  margin-bottom: 22px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.gums-degree-section-title {
+  padding: 10px 12px;
+  background: #f3f3f3;
+  border-bottom: 1px solid #ddd;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.gums-degree-section-credit {
+  float: right;
+  font-weight: 600;
+  color: #555;
+}
+
+.gums-degree-group {
+  margin: 0;
+}
+
+.gums-degree-group-title {
+  padding: 8px 12px;
+  background: #fafafa;
+  border-bottom: 1px solid #e5e5e5;
+  font-weight: 600;
+  color: #444;
+}
+
+.gums-degree-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.gums-degree-table th {
+  text-align: left;
+  padding: 7px 9px;
+  background: #f8f8f8;
+  border-bottom: 1px solid #ddd;
+  font-size: 11px;
+  color: #666;
+}
+
+.gums-degree-table td {
+  padding: 7px 9px;
+  border-bottom: 1px solid #eee;
+  vertical-align: middle;
+}
+
+.gums-degree-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.gums-degree-code {
+  width: 16%;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.gums-degree-title {
+  width: auto;
+}
+
+.gums-degree-credit {
+  width: 9%;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.gums-degree-grade {
+  width: 10%;
+  text-align: center;
+  font-weight: 700;
+}
+
+.gums-degree-trimester {
+  width: 17%;
+  color: #666;
+  font-size: 11px;
+}
+
+.gums-degree-green {
+  background: #d9f2d9 !important;
+}
+
+.gums-degree-yellow {
+  background: #fff3b0 !important;
+}
+
+.gums-degree-empty {
+  color: #999;
+}
+
+.gums-degree-subgroup {
+  padding: 8px 12px;
+  font-weight: 600;
+  color: #0c7c3e;
+  background: #fbfbfb;
+  border-bottom: 1px solid #eee;
+}
+
+.gums-degree-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.gums-degree-summary-card {
+  border: 1px solid #ddd;
+  border-radius: 7px;
+  padding: 10px;
+  background: #fff;
+}
+
+.gums-degree-summary-number {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.gums-degree-summary-label {
+  font-size: 11px;
+  color: #777;
+  margin-top: 3px;
+}
+
+.gums-degree-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+  font-size: 11px;
+}
+
+.gums-degree-legend-item {
+  padding: 4px 8px;
+  border: 1px solid #ddd;
+  border-radius: 5px;
+}
+
+@media (max-width: 650px) {
+  .gums-degree-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .gums-degree-table {
+    font-size: 11px;
+  }
+
+  .gums-degree-table th,
+  .gums-degree-table td {
+    padding: 6px 5px;
+  }
+
+  .gums-degree-trimester {
+    display: none;
+  }
+}
       `;
       document.head.appendChild(style);
     }
@@ -1692,12 +2295,323 @@
       return el;
     }
 
+    function getDegreeCourseResult(courseCode) {
+        const wanted = normalizeDegreeCourseCode(courseCode);
+
+        const record = (state.completedCourses || []).find(c =>
+                                                           normalizeDegreeCourseCode(c.courseCode) === wanted
+                                                          );
+
+        if (!record) {
+            return {
+                record: null,
+                grade: '',
+                className: ''
+            };
+        }
+
+        const grade = String(record.grade || '').trim().toUpperCase();
+
+        if (['A+', 'A', 'A-', 'B+'].includes(grade)) {
+            return {
+                record,
+                grade,
+                className: 'gums-degree-green'
+            };
+        }
+
+        if (['B', 'B-', 'C+', 'C', 'D'].includes(grade)) {
+            return {
+                record,
+                grade,
+                className: 'gums-degree-yellow'
+            };
+        }
+
+        return {
+            record,
+            grade,
+            className: ''
+        };
+    }
+
+      function normalizeDegreeCourseCode(code) {
+          return String(code || '')
+              .toUpperCase()
+              .replace(/[\s-]+/g, '');
+      }
+
+    function renderDegreeChecklistTab() {
+  const el = document.createElement('div');
+  el.className = 'gums-degree-checklist';
+
+  const roll = extractStudentRoll();
+  const batchCode = extractBatchCodeFromRoll(roll);
+  const checklist = getDegreeChecklist(batchCode);
+
+  if (!roll) {
+    el.innerHTML = `
+      <div class="gums-empty">
+        Unable to detect the student's ID.
+      </div>
+    `;
+    return el;
+  }
+
+  if (!checklist) {
+    el.innerHTML = `
+      <div class="gums-empty">
+        No Degree Checklist is configured for batch ${escapeHTML(String(batchCode))}.
+      </div>
+    `;
+    return el;
+  }
+
+  const allCourses = [];
+
+  checklist.sections.forEach(section => {
+    section.groups.forEach(group => {
+      (group.courses || []).forEach(course => {
+        allCourses.push(course);
+      });
+    });
+  });
+
+  const results = allCourses.map(course => ({
+    course,
+    result: getDegreeCourseResult(course.code)
+  }));
+
+  const greenCount = results.filter(x =>
+    ['A+', 'A', 'A-', 'B+'].includes(x.result.grade)
+  ).length;
+
+  const yellowCount = results.filter(x =>
+    ['B', 'B-', 'C+', 'C', 'D'].includes(x.result.grade)
+  ).length;
+
+  const foundCount = results.filter(x => x.result.record).length;
+
+  const completedCreditTotal = calculateDegreeChecklistCredits();
+
+  el.innerHTML = `
+    <div class="gums-degree-header">
+      <div class="gums-degree-header-title">
+        🎓 Degree Completion Checklist
+      </div>
+
+      <div class="gums-degree-header-meta">
+        B.Sc. in Computer Science and Engineering
+        &nbsp;·&nbsp;
+        Batch ${escapeHTML(String(batchCode))}
+        &nbsp;·&nbsp;
+        Roll ${escapeHTML(String(roll))}
+      </div>
+    </div>
+
+    <div class="gums-degree-summary">
+      <div class="gums-degree-summary-card">
+        <div class="gums-degree-summary-number">
+          ${completedCreditTotal.toFixed(1)}
+        </div>
+        <div class="gums-degree-summary-label">
+          Credits in checklist courses
+        </div>
+      </div>
+
+      <div class="gums-degree-summary-card">
+        <div class="gums-degree-summary-number">
+          ${greenCount}
+        </div>
+        <div class="gums-degree-summary-label">
+          A+ / A / A- / B+ courses
+        </div>
+      </div>
+
+      <div class="gums-degree-summary-card">
+        <div class="gums-degree-summary-number">
+          ${yellowCount}
+        </div>
+        <div class="gums-degree-summary-label">
+          B / B- / C+ / C / D courses
+        </div>
+      </div>
+    </div>
+
+    <div class="gums-degree-legend">
+      <span class="gums-degree-legend-item gums-degree-green">
+        A+ · A · A- · B+
+      </span>
+
+      <span class="gums-degree-legend-item gums-degree-yellow">
+        B · B- · C+ · C · D
+      </span>
+
+      <span class="gums-degree-legend-item">
+        Not found / other grade
+      </span>
+    </div>
+
+    <div class="gums-degree-found-note" style="font-size:11px;color:#777;margin-bottom:14px;">
+      ${foundCount} of ${allCourses.length} checklist course entries
+      have a result-history record.
+    </div>
+
+    <div id="gums-degree-sections"></div>
+  `;
+
+  const container = el.querySelector('#gums-degree-sections');
+
+  checklist.sections.forEach(section => {
+    const sectionEl = document.createElement('div');
+    sectionEl.className = 'gums-degree-section';
+
+    sectionEl.innerHTML = `
+      <div class="gums-degree-section-title">
+        ${escapeHTML(section.title)}
+
+        <span class="gums-degree-section-credit">
+          ${section.requiredCredits} Credits
+        </span>
+      </div>
+    `;
+
+    section.groups.forEach(group => {
+      const groupEl = document.createElement('div');
+      groupEl.className = 'gums-degree-group';
+
+      if (group.title) {
+        const groupTitle = document.createElement('div');
+        groupTitle.className = 'gums-degree-group-title';
+        groupTitle.textContent = group.title;
+        groupEl.appendChild(groupTitle);
+      }
+
+      const table = document.createElement('table');
+      table.className = 'gums-degree-table';
+
+      table.innerHTML = `
+        <thead>
+          <tr>
+            <th class="gums-degree-code">Course Code</th>
+            <th class="gums-degree-title">Course Title</th>
+            <th class="gums-degree-credit">Credit</th>
+            <th class="gums-degree-grade">Grade</th>
+            <th class="gums-degree-trimester">Trimester</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      `;
+
+      const tbody = table.querySelector('tbody');
+
+      (group.courses || []).forEach(course => {
+        const result = getDegreeCourseResult(course.code);
+        const tr = document.createElement('tr');
+
+        if (result.className) {
+          tr.className = result.className;
+        }
+
+        const grade = result.grade || '—';
+        const trimester = result.record && result.record.trimester
+          ? result.record.trimester
+          : '—';
+
+        tr.innerHTML = `
+          <td class="gums-degree-code">
+            ${escapeHTML(course.code)}
+          </td>
+
+          <td class="gums-degree-title">
+            ${escapeHTML(course.title)}
+          </td>
+
+          <td class="gums-degree-credit">
+            ${course.credit === null || course.credit === undefined
+              ? '—'
+              : escapeHTML(String(course.credit))}
+          </td>
+
+          <td class="gums-degree-grade">
+            ${escapeHTML(grade)}
+          </td>
+
+          <td class="gums-degree-trimester">
+            ${escapeHTML(trimester)}
+          </td>
+        `;
+
+        tbody.appendChild(tr);
+      });
+
+      groupEl.appendChild(table);
+      sectionEl.appendChild(groupEl);
+    });
+
+    container.appendChild(sectionEl);
+  });
+
+  return el;
+}
+
+  function calculateDegreeChecklistCredits() {
+  const roll = extractStudentRoll();
+  const batchCode = extractBatchCodeFromRoll(roll);
+  const checklist = getDegreeChecklist(batchCode);
+
+  if (!checklist) return 0;
+
+  const seen = new Set();
+  let total = 0;
+
+  checklist.sections.forEach(section => {
+    section.groups.forEach(group => {
+      (group.courses || []).forEach(course => {
+        const key = normalizeDegreeCourseCode(course.code);
+
+        if (seen.has(key)) return;
+        seen.add(key);
+
+        const result = getDegreeCourseResult(course.code);
+
+        if (!result.record) return;
+
+        const grade = result.grade;
+
+        // Only graded/passed-style results contribute here.
+        if (
+          ['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'D'].includes(grade)
+        ) {
+          const credit = Number(course.credit);
+
+          if (Number.isFinite(credit)) {
+            total += credit;
+          }
+        }
+      });
+    });
+  });
+
+  return total;
+}
+
+      function escapeHTML(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
     const TABS = [
       { id: 'summary', label: 'Summary', render: renderSummaryTab },
       { id: 'nonpassing', label: 'F / I / AB', render: renderNonPassingTab },
       { id: 'remedial', label: 'Remedial (EAP/MAT)', render: renderRemedialTab },
       { id: 'course-offer', label: 'Course Offer', render: renderCourseOfferTab },
       { id: 'curriculum', label: 'Curriculum', render: renderCurriculumTab },
+      { id: 'degree-checklist', label: 'Degree Checklist', render: renderDegreeChecklistTab },
     ];
     let activeTab = 'summary';
 
