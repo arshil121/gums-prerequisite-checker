@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         GUMS Prerequisite Checker
 // @namespace    https://green.edu.bd/
-// @version      3.00.0
-// @description  Advisor-side prerequisite validation dashboard for GUMS registration (curricula 2018 / 2020 / 2023 + remedial pre-course list built in, certificate CGPA notice for batch 241 onwards, auto-updated from GitHub)
+// @version      3.01.0
+// @description  Advisor-side prerequisite validation dashboard for GUMS registration (curricula 2018 / 2020 / 2023, remedial pre-course list, certificate CGPA notice for batch 241 onwards, Self Study Credit and Degree Completion Checklist, auto-updated from GitHub)
 // @author       Md. Shoab Alam, Mozdaher Abdul Quader
 // @homepageURL  https://github.com/arshil121/gums-prerequisite-checker
 // @supportURL   https://github.com/arshil121/gums-prerequisite-checker/issues
@@ -23,7 +23,7 @@
   // ============================================================
   // CONFIG
   // ============================================================
-  const SOURCE_URL = 'https://github.com/arshil121/gums-prerequisite-checker';
+  const SOURCE_URL = 'https://github.com/mozdaher/gums-prerequisite-checker';
 
   // ---- Remedial ("Pre-Course") data source -------------------------------
   // The student list is NOT typed in by the advisor anymore. It lives in the
@@ -45,7 +45,7 @@
   };
   const REMEDIAL_REFRESH_MS = 1000 * 60 * 60 * 24 * 7;   // re-check GitHub weekly
   const NON_PASSING_GRADES = new Set(['F', 'I', 'W', 'AB', '']);
-  const HISTORY_CACHE_PREFIX = 'gums_completed_cache_';   // + roll number
+  const HISTORY_CACHE_PREFIX = 'gums_completed_cache_v4_';   // + roll number (v4: also stores the full un-deduped history)
   const HISTORY_CACHE_MAX_AGE_MS = 1000 * 60 * 60 * 6;     // 6 hours
 
   // ---- Certificate eligibility (batch 241 onwards) ------------------------
@@ -89,6 +89,31 @@
 
   // Course the credit-threshold banner on the Summary tab is about.
   const CREDIT_GATE_COURSE = 'CSE400A';
+
+  // ---- Self Study Complete Credit tab -------------------------------------
+  // Total credits needed for the degree, and the term whose running / "I"
+  // courses are counted on top of the already-completed credits.
+  const TOTAL_PROGRAM_CREDITS = 144;          // Regular (day) program
+  const TOTAL_PROGRAM_CREDITS_EVENING = 131;  // Evening program
+  // Program code = digits 4-6 of the roll number (e.g. 21 3 002 011 -> "002"
+  // = CSE Regular). Evening students carry "902" (e.g. 20 2 902 001).
+  const EVENING_PROGRAM_CODES = ['902'];
+  function isEveningRoll(roll) {
+    const digits = String(roll || '').replace(/\D+/g, '');
+    return digits.length >= 6 && EVENING_PROGRAM_CODES.includes(digits.slice(3, 6));
+  }
+  const SELF_STUDY_TERM_LABEL = 'Summer 2026';
+  // Matches trimester text like "Summer 2026", "Summer-2026", "Summer 26".
+  function isSelfStudyTerm(course) {
+    const t = String((course && course.trimester) || '');
+    return /summer/i.test(t) && /(2026|\b26\b)/.test(t);
+  }
+  // Running courses of this term are NOT counted (every other running course is).
+  const SELF_STUDY_EXCLUDED_TERM_LABEL = 'Fall 2026';
+  function isExcludedRunningTerm(course) {
+    const t = String((course && course.trimester) || '');
+    return /fall/i.test(t) && /(2026|\b26\b)/.test(t);
+  }
 
   // ============================================================
   // EMBEDDED REMEDIAL BASELINE (offline fallback)
@@ -1054,13 +1079,30 @@
         return parsed.courses;
       } catch { return null; }
     }
-    function setCachedCompleted(roll, courses) {
-      localStorage.setItem(HISTORY_CACHE_PREFIX + roll, JSON.stringify({ timestamp: Date.now(), courses }));
+    function setCachedCompleted(roll, courses, history) {
+      const payload = { timestamp: Date.now(), courses, history: history || null };
+      try {
+        localStorage.setItem(HISTORY_CACHE_PREFIX + roll, JSON.stringify(payload));
+      } catch (e) {
+        payload.history = null; // quota — keep at least the summary
+        localStorage.setItem(HISTORY_CACHE_PREFIX + roll, JSON.stringify(payload));
+      }
+    }
+    // Every attempt (un-deduped), needed by the Self Study Credit tab so that an
+    // "I" or running attempt is not hidden behind an older attempt of the same course.
+    function getCachedHistory(roll) {
+      try {
+        const raw = localStorage.getItem(HISTORY_CACHE_PREFIX + roll);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (Date.now() - parsed.timestamp > HISTORY_CACHE_MAX_AGE_MS) return null;
+        return Array.isArray(parsed.history) ? parsed.history : null;
+      } catch { return null; }
     }
 
     return {
       normalize, loadPrefs, savePrefs,
-      getCachedCompleted, setCachedCompleted,
+      getCachedCompleted, setCachedCompleted, getCachedHistory,
       loadRemedialList, saveRemedialList, clearRemedialList, importRemedialCSV, getRemedialForStudent,
       loadManualRemedialList, embeddedRemedialList, remedialSourceInfo,
       loadRemoteRemedialCache, saveRemoteRemedialCache, isRemoteRemedialStale
@@ -1361,7 +1403,11 @@
     // course number, all-numeric on both sides) stay distinguishable. A
     // trailing section/group suffix like "-CSE(181)" doesn't match this
     // (starts with a letter after the dash), so it's still stripped as before.
-    const match = rawCode.match(/^[A-Za-z]+[\s-]*\d+(?:-\d+)?/);
+    // A single letter glued to the course number (CSE 400A / CSE 400B / CSE 400C)
+    // is part of the code — those are separate courses — so it is kept, but only
+    // when no further letters follow it, so section suffixes like "-CSE(181)"
+    // are still stripped.
+    const match = rawCode.match(/^[A-Za-z]+[\s-]*\d+(?:-\d+)?(?:[A-Za-z](?![A-Za-z]))?/);
     const base = match ? match[0] : rawCode;
     return base.toUpperCase().replace(/[\s-]+/g, '');
   }
@@ -1396,7 +1442,7 @@
         // as satisfying a prerequisite (hence isPassing stays false via NON_PASSING_GRADES
         // including ''), but it's also not a failure — so it needs to be excluded from the
         // F/I/AB tab separately, or in-progress courses would wrongly show up as failed.
-        isRunning: /running/i.test(status),
+        isRunning: /running|in\s*progress|ongoing/i.test(status),
         isPassing: !NON_PASSING_GRADES.has(grade.toUpperCase())
       });
     });
@@ -1407,7 +1453,10 @@
     const byCode = new Map();
     (history || []).forEach((h) => {
       const existing = byCode.get(h.courseCode);
-      if (!existing || (h.isPassing && !existing.isPassing)) byCode.set(h.courseCode, { ...h });
+      if (!existing) { byCode.set(h.courseCode, { ...h }); return; }
+      if (h.isPassing && !existing.isPassing) { byCode.set(h.courseCode, { ...h }); return; }
+      // A currently-running retake must not be hidden behind an older F/I/W attempt.
+      if (h.isRunning && !existing.isPassing && !existing.isRunning) byCode.set(h.courseCode, { ...h });
     });
     return Array.from(byCode.values());
   }
@@ -1571,7 +1620,7 @@
             throw new Error('No result-history table in the response — the session may have expired.');
           }
           const summary = getCompletedCoursesSummary(history);
-          StorageManager.setCachedCompleted(roll, summary);
+          StorageManager.setCachedCompleted(roll, summary, history);
           console.info('[GUMS] Auto-loaded result history for roll ' + roll + ' — ' + summary.length + ' course(s).');
           return summary;
         })
@@ -1596,6 +1645,7 @@
     }
     let state = {
       completedCourses: [],
+      fullHistory: [],           // every attempt, un-deduped
       selectedCourses: [],
       rules: [],                 // curriculum rules for the current student
       curriculum: null,          // { key, label, admissionYear, rules }
@@ -1910,6 +1960,7 @@
       const roll = extractStudentRoll();
       if (!roll) {
         state.completedCourses = [];
+        state.fullHistory = [];
         state.curriculum = null;
         state.rules = [];
         state.batchCode = null;
@@ -1924,10 +1975,12 @@
       const completed = HistoryAccess.getCompletedCourses(roll);
       if (completed === null) {
         state.completedCourses = [];
+        state.fullHistory = [];
         state.needsHistoryVisit = true;
         ensureHistoryLoaded(roll);     // fetch it in the background, no clicking required
       } else {
         state.completedCourses = completed;
+        state.fullHistory = StorageManager.getCachedHistory(roll) || completed;
         state.historyLoading = false;
         state.historyAutoFailed = null;
       }
@@ -1949,6 +2002,7 @@
           // Only apply it if the advisor hasn't switched students meanwhile.
           if (extractStudentRoll() !== roll) return;
           state.completedCourses = summary;
+          state.fullHistory = StorageManager.getCachedHistory(roll) || summary;
           state.needsHistoryVisit = false;
           state.historyAutoFailed = null;
           if (isPanelOpen()) renderBody();
@@ -2605,9 +2659,131 @@
     .replace(/'/g, '&#039;');
 }
 
+    // Self Study Complete Credit tab.
+    //   Section 1: completed credits + credits of Summer 2026 courses that are
+    //              running or have grade "I"  = total counted credits.
+    //   Section 2: remaining credits = 144 - total counted credits.
+    // completedCourses is already de-duplicated (a passing attempt wins), so a
+    // course that was passed earlier and is being retaken is not counted twice.
+    function renderSelfStudyTab() {
+      const el = document.createElement('div');
+      const roll = extractStudentRoll();
+      if (!roll) {
+        el.innerHTML = '<div class="gums-empty">Unable to detect the student ID on this page.</div>';
+        return el;
+      }
+
+      // Required total: Evening = 131, Regular = 144. Auto-detected from the
+      // roll number, with a manual override saved in this browser.
+      const prefs = StorageManager.loadPrefs();
+      const programMode = prefs.programMode || 'auto';
+      const isEvening = programMode === 'evening' || (programMode === 'auto' && isEveningRoll(roll));
+      const totalRequired = isEvening ? TOTAL_PROGRAM_CREDITS_EVENING : TOTAL_PROGRAM_CREDITS;
+
+      const completedCredits = PrerequisiteEngine.calculateTotalCredits(state.completedCourses);
+      // Counted on top of completed credits (each course code at most once):
+      //   - courses whose status is "Running Course", EXCEPT those of Fall 2026
+      //   - courses with grade "I" from Summer 2026 only
+      // A course already passed in any attempt is never added again. This works
+      // on the FULL history, so an "I" / running attempt is not hidden behind an
+      // older F / W attempt of the same course.
+      const history = (state.fullHistory && state.fullHistory.length) ? state.fullHistory : state.completedCourses;
+      const isIGrade = c => String(c.grade || '').trim().toUpperCase() === 'I';
+      const passedCodes = new Set(history.filter(c => c.isPassing).map(c => StorageManager.normalize(c.courseCode)));
+      const pendingMap = new Map();
+      history.forEach(c => {
+        if (c.isPassing) return;
+        const code = StorageManager.normalize(c.courseCode);
+        if (passedCodes.has(code) || pendingMap.has(code)) return;
+        const runningOk = c.isRunning && !isExcludedRunningTerm(c);
+        const incompleteOk = isIGrade(c) && isSelfStudyTerm(c);
+        if (runningOk || incompleteOk) pendingMap.set(code, c);
+      });
+      const pendingCourses = [...pendingMap.values()];
+      const pendingCredits = pendingCourses.reduce((sum, c) => sum + (parseFloat(c.credit) || 0), 0);
+      const projected = completedCredits + pendingCredits;
+      const remaining = Math.max(0, totalRequired - projected);
+      const remainingNow = Math.max(0, totalRequired - completedCredits);
+      const pct = Math.max(0, Math.min(100, (projected / totalRequired) * 100));
+      const done = projected >= totalRequired;
+
+      let pendingRows = '';
+      if (pendingCourses.length) {
+        pendingCourses.forEach(c => {
+          const tag = isIGrade(c) ? 'I' : 'RUNNING';
+          pendingRows += `<div class="gums-course-card" style="cursor:default;">
+            <div class="title">${c.courseTitle || ''} <span class="gums-badge warn">${tag}</span></div>
+            <div class="code">${c.courseCode}${c.trimester ? ' · ' + c.trimester : ''} · ${(parseFloat(c.credit) || 0).toFixed(1)} credit(s)</div>
+          </div>`;
+        });
+      } else {
+        const seen = [...new Set(history.map(c => c.trimester).filter(Boolean))];
+        pendingRows = `<div class="gums-empty">No running courses (excluding ${SELF_STUDY_EXCLUDED_TERM_LABEL}) or ${SELF_STUDY_TERM_LABEL} "I" courses found.
+          ${seen.length ? '<br><small style="color:#999;">Trimester labels seen in the history: ' + seen.join(', ') + '</small>' : ''}</div>`;
+      }
+
+      el.innerHTML = `
+        ${curriculumBannerHTML()}
+
+        <div style="font-size:12px;color:#555;margin-bottom:12px;">
+          Program: <b>${isEvening ? 'Evening' : 'Regular'}</b> — <b>${totalRequired}</b> credits required
+          ${programMode === 'auto' ? '(detected from roll number)' : '(set manually)'}
+          &nbsp;·&nbsp; Override:
+          <select id="gums-program-mode" style="font-size:12px;padding:2px 4px;">
+            <option value="auto"${programMode === 'auto' ? ' selected' : ''}>Auto</option>
+            <option value="regular"${programMode === 'regular' ? ' selected' : ''}>Regular (${TOTAL_PROGRAM_CREDITS})</option>
+            <option value="evening"${programMode === 'evening' ? ' selected' : ''}>Evening (${TOTAL_PROGRAM_CREDITS_EVENING})</option>
+          </select>
+        </div>
+
+        <h4>1 · Credits counted so far</h4>
+        <div class="gums-stats">
+          <div class="gums-stat-card"><div class="n">${completedCredits.toFixed(1)}</div><div class="l">Completed credits</div></div>
+          <div class="gums-stat-card"><div class="n">+ ${pendingCredits.toFixed(1)}</div><div class="l">Running (not ${SELF_STUDY_EXCLUDED_TERM_LABEL}) + ${SELF_STUDY_TERM_LABEL} I</div></div>
+          <div class="gums-stat-card"><div class="n">= ${projected.toFixed(1)}</div><div class="l">Total counted credits</div></div>
+        </div>
+        <div style="font-size:13px;font-weight:bold;margin:10px 0 6px;">Running courses (excluding ${SELF_STUDY_EXCLUDED_TERM_LABEL}) + ${SELF_STUDY_TERM_LABEL} "I" courses (${pendingCourses.length})</div>
+        ${pendingRows}
+
+        <hr style="margin:18px 0;">
+
+        <h4>2 · Remaining credits</h4>
+        <div class="gums-credit-gate ${done ? 'ok' : 'bad'}">
+          <div class="gums-credit-gate-head">
+            ${done ? '✓' : '✗'} ${totalRequired} − ${projected.toFixed(1)} = ${remaining.toFixed(1)} credit(s) remaining
+            <span class="gums-badge ${done ? 'eligible' : 'ineligible'}">${done ? 'REQUIREMENT MET' : 'REMAINING'}</span>
+          </div>
+          <div class="gums-credit-gate-bar"><span style="width:${pct.toFixed(1)}%"></span></div>
+          <div class="gums-credit-gate-note">
+            Counted <b>${projected.toFixed(1)}</b> of <b>${totalRequired}</b> credits${done
+              ? ' — the credit requirement is met, provided the running / "I" courses end with a passing grade.'
+              : ` — <b>${remaining.toFixed(1)}</b> more credit(s) needed.`}
+            <br><small>If none of these running / "I" courses count (e.g. they end in F), the remaining credit would be
+            <b>${remainingNow.toFixed(1)}</b> (${totalRequired} − ${completedCredits.toFixed(1)}).</small>
+          </div>
+        </div>
+        <details style="margin-top:12px;"><summary style="cursor:pointer;font-size:12px;color:#0c7c3e;">Debug: all non-passing records read from the history</summary>
+          <div style="font-size:11px;color:#555;margin-top:6px;line-height:1.6;">${
+            history.filter(c => !c.isPassing).map(c =>
+              `${c.courseCode} · term "${c.trimester || ''}" · grade "${c.grade || ''}" · status "${c.status || ''}" · credit "${c.credit || ''}"`
+            ).join('<br>') || 'none'}</div>
+        </details>
+        <div class="gums-disclaimer-inline">⚠ <b>Advisory estimate —</b> running / "I" credits are only provisional until final grades are published. Verify against the official result history.</div>
+      `;
+      const modeSel = el.querySelector('#gums-program-mode');
+      if (modeSel) modeSel.onchange = () => {
+        const pr = StorageManager.loadPrefs();
+        pr.programMode = modeSel.value;
+        StorageManager.savePrefs(pr);
+        renderBody();
+      };
+      return el;
+    }
+
     const TABS = [
       { id: 'summary', label: 'Summary', render: renderSummaryTab },
       { id: 'nonpassing', label: 'F / I / AB', render: renderNonPassingTab },
+      { id: 'selfstudy', label: 'Self Study Credit', render: renderSelfStudyTab },
       { id: 'remedial', label: 'Remedial (EAP/MAT)', render: renderRemedialTab },
       { id: 'course-offer', label: 'Course Offer', render: renderCourseOfferTab },
       { id: 'curriculum', label: 'Curriculum', render: renderCurriculumTab },
@@ -2880,7 +3056,7 @@
     const roll = extractStudentRoll();
     const history = extractStudentCourseHistory();
     if (roll && history) {
-      StorageManager.setCachedCompleted(roll, getCompletedCoursesSummary(history));
+      StorageManager.setCachedCompleted(roll, getCompletedCoursesSummary(history), history);
       console.info('[GUMS] Cached completed courses for roll', roll);
     }
   }
